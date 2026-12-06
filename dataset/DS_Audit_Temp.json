@@ -1,0 +1,28 @@
+{
+	"name": "DS_Audit_Temp",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "LSAzureDataLakeStorage",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "medalion_pipeline_datasets_2"
+		},
+		"annotations": [],
+		"type": "DelimitedText",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": "record.csv",
+				"folderPath": "audit/temp",
+				"fileSystem": "salespipelinedata"
+			},
+			"columnDelimiter": ",",
+			"escapeChar": "\\",
+			"firstRowAsHeader": true,
+			"quoteChar": "\""
+		},
+		"schema": []
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

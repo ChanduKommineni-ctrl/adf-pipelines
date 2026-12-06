@@ -1,0 +1,23 @@
+{
+	"name": "DS_Bronze_Sales_Binary",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "LSAzureDataLakeStorage",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "medalion_pipeline_datasets"
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": "sales.csv",
+				"folderPath": "sales",
+				"fileSystem": "bronze"
+			}
+		}
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

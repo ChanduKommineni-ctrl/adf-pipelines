@@ -1,0 +1,23 @@
+{
+	"name": "DS_Landing_Sales",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "LSAzureDataLakeStorage",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "medalion_pipeline_datasets"
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": "sales_dirty_data.csv",
+				"folderPath": "sales",
+				"fileSystem": "landing"
+			}
+		}
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

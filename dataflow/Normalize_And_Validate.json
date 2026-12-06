@@ -1,0 +1,168 @@
+{
+	"name": "Normalize_And_Validate",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DS_Bronze_CSV",
+						"type": "DatasetReference"
+					},
+					"name": "SourceBronze"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Valid",
+						"type": "DatasetReference"
+					},
+					"name": "StoreValidSales"
+				},
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Rejected",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "ConvertTypes"
+				},
+				{
+					"name": "ApplyQualityRules"
+				},
+				{
+					"name": "split1"
+				},
+				{
+					"name": "AddRejectionReason"
+				},
+				{
+					"name": "RankBySaleID"
+				},
+				{
+					"name": "SplitUniqueDuplicate"
+				},
+				{
+					"name": "MarkDuplicates"
+				},
+				{
+					"name": "SelectValidColumns"
+				},
+				{
+					"name": "UnionRejectedRecords"
+				},
+				{
+					"name": "select1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          SaleID as string,",
+				"          Product as string,",
+				"          Category as string,",
+				"          Quantity as string,",
+				"          UnitPrice as string,",
+				"          SaleDate as string,",
+				"          CustomerID as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false) ~> SourceBronze",
+				"SourceBronze derive(SaleID = toInteger(SaleID),",
+				"          Quantity = toInteger(Quantity),",
+				"          UnitPrice = toDecimal(UnitPrice, 18, 2),",
+				"          SaleDate = toDate(SaleDate, 'yyyy-MM-dd'),",
+				"          Product = trim(Product),",
+				"          CustomerID = trim(CustomerID)) ~> ConvertTypes",
+				"ConvertTypes derive(IsValidRecord = !isNull(SaleID) &&\r",
+				"SaleID > 0 &&\r",
+				"!isNull(Product) &&\r",
+				"length(Product) > 0 &&\r",
+				"!isNull(Category) &&\r",
+				"in(['Electronics','Furniture','Stationery'], trim(Category)) &&\r",
+				"!isNull(Quantity) &&\r",
+				"Quantity> 0 &&\r",
+				"!isNull(UnitPrice) &&\r",
+				"UnitPrice > 0 &&\r",
+				"!isNull(SaleDate) &&\r",
+				"!isNull(CustomerID) &&\r",
+				"length(CustomerID) > 0) ~> ApplyQualityRules",
+				"ApplyQualityRules split(IsValidRecord == true(),",
+				"     disjoint: false) ~> split1@(ValidRecords, inValidRecords)",
+				"split1@inValidRecords derive(RejectionReason = iif(\r",
+				"    isNull(Quantity) || Quantity <= 0,\r",
+				"    'Invalid Quantity',\r",
+				"    iif(\r",
+				"        isNull(UnitPrice) || UnitPrice <= 0,\r",
+				"        'Invalid Price',\r",
+				"        iif(\r",
+				"            isNull(Product) || length(Product) == 0,\r",
+				"            'Missing Product',\r",
+				"            iif(\r",
+				"                isNull(SaleDate),\r",
+				"                'Invalid Date',\r",
+				"                'Other Validation Failure'\r",
+				"            )\r",
+				"        )\r",
+				"    )\r",
+				")) ~> AddRejectionReason",
+				"split1@ValidRecords window(over(SaleID),",
+				"     asc(SaleDate, true),",
+				"     DuplicateRank = rowNumber()) ~> RankBySaleID",
+				"RankBySaleID split(DuplicateRank == 1,",
+				"     disjoint: false) ~> SplitUniqueDuplicate@(UniqueRecords, DuplicateRecords)",
+				"SplitUniqueDuplicate@DuplicateRecords derive(RejectionReason = 'Duplicate SaleID') ~> MarkDuplicates",
+				"SplitUniqueDuplicate@UniqueRecords select(mapColumn(",
+				"          SaleID,",
+				"          Product,",
+				"          Category,",
+				"          Quantity,",
+				"          UnitPrice,",
+				"          SaleDate,",
+				"          CustomerID",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> SelectValidColumns",
+				"AddRejectionReason, select1 union(byName: true)~> UnionRejectedRecords",
+				"MarkDuplicates select(mapColumn(",
+				"          SaleID,",
+				"          Product,",
+				"          Category,",
+				"          Quantity,",
+				"          UnitPrice,",
+				"          SaleDate,",
+				"          CustomerID,",
+				"          IsValidRecord,",
+				"          RejectionReason",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"SelectValidColumns sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     partitionFileNames:['validsales.parquet'],",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     partitionBy('hash', 1)) ~> StoreValidSales",
+				"UnionRejectedRecords sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     partitionFileNames:['rejectedsales.parquet '],",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     partitionBy('hash', 1)) ~> sink1"
+			]
+		}
+	}
+}

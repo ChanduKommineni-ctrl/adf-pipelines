@@ -1,0 +1,88 @@
+{
+	"name": "Execute_Clean_Sales_Flow",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DS_Raw_Sales",
+						"type": "DatasetReference"
+					},
+					"name": "SourceRawSales"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "AzureSqlTable1",
+						"type": "DatasetReference"
+					},
+					"name": "DSCleanSalesSQL"
+				}
+			],
+			"transformations": [
+				{
+					"name": "ConvertDataTypes"
+				},
+				{
+					"name": "FilterValidSales"
+				},
+				{
+					"name": "RemoveDuplicates"
+				},
+				{
+					"name": "CalculateRevenue"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          SaleID as string,",
+				"          Product as string,",
+				"          Quantity as string,",
+				"          Price as string,",
+				"          SaleDate as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false) ~> SourceRawSales",
+				"SourceRawSales derive(SaleID = toInteger(SaleID),",
+				"          Quantity = toInteger(Quantity),",
+				"          Price = toDecimal(Price, 12, 2),",
+				"          SaleDate = toDate(SaleDate, 'yyyy-MM-dd')) ~> ConvertDataTypes",
+				"ConvertDataTypes filter(!isNull(SaleID) &&\r",
+				"!isNull(Product) &&\r",
+				"trim(Product) != '' &&\r",
+				"!isNull(Quantity) &&\r",
+				"Quantity > 0 &&\r",
+				"!isNull(Price) &&\r",
+				"Price > 0 &&\r",
+				"!isNull(SaleDate)) ~> FilterValidSales",
+				"FilterValidSales aggregate(groupBy(SaleID),",
+				"     Product = first(Product),",
+				"          Quantity = first(Quantity),",
+				"          Price = first(Price),",
+				"          SaleDate = first(SaleDate)) ~> RemoveDuplicates",
+				"RemoveDuplicates derive(TotalAmount = toDecimal(Quantity * Price, 14, 2)) ~> CalculateRevenue",
+				"CalculateRevenue sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          SaleID as integer,",
+				"          Product as string,",
+				"          Quantity as integer,",
+				"          Price as decimal(12,2),",
+				"          SaleDate as date,",
+				"          TotalAmount as decimal(14,2)",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError') ~> DSCleanSalesSQL"
+			]
+		}
+	}
+}

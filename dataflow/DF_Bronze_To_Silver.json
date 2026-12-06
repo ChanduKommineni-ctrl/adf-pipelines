@@ -1,0 +1,98 @@
+{
+	"name": "DF_Bronze_To_Silver",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DS_Bronze_Sales_CSV",
+						"type": "DatasetReference"
+					},
+					"name": "BronzeSalesSource"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Sales",
+						"type": "DatasetReference"
+					},
+					"name": "SinkSilver",
+					"rejectedDataLinkedService": {
+						"referenceName": "LSAzureDataLakeStorage",
+						"type": "LinkedServiceReference"
+					}
+				}
+			],
+			"transformations": [
+				{
+					"name": "ConvertDataTypes"
+				},
+				{
+					"name": "FilterInvalidRows"
+				},
+				{
+					"name": "RemoveDuplicates"
+				},
+				{
+					"name": "CalculateRevenue"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          SaleID as string,",
+				"          Product as string,",
+				"          Quantity as string,",
+				"          Price as string,",
+				"          SaleDate as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false) ~> BronzeSalesSource",
+				"BronzeSalesSource derive(SaleID = toInteger(SaleID),",
+				"          Quantity = toInteger(Quantity),",
+				"          SaleDate = toDate(SaleDate, 'yyyy-MM-dd'),",
+				"          Price = toDecimal(Price, 10, 2)) ~> ConvertDataTypes",
+				"ConvertDataTypes filter(!isNull(SaleID) &&\r",
+				"!isNull(Product) &&\r",
+				"trim(Product) != '' &&\r",
+				"!isNull(Quantity) &&\r",
+				"Quantity > 0 &&\r",
+				"!isNull(Price) &&\r",
+				"Price > 0 &&\r",
+				"!isNull(SaleDate)) ~> FilterInvalidRows",
+				"FilterInvalidRows aggregate(groupBy(SaleID),",
+				"     Product = first(Product),",
+				"          Quantity = first(Quantity),",
+				"          Price = first(Price),",
+				"          SaleDate = first(SaleDate)) ~> RemoveDuplicates",
+				"RemoveDuplicates derive({TotalAmount } = toDecimal(Quantity * Price, 14, 2)) ~> CalculateRevenue",
+				"CalculateRevenue sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          SaleID as integer,",
+				"          Product as string,",
+				"          Quantity as integer,",
+				"          Price as decimal(10,2),",
+				"          SaleDate as date,",
+				"          TotalAmount as decimal(14,2)",
+				"     ),",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     mapColumn(",
+				"          SaleID,",
+				"          Product,",
+				"          Quantity,",
+				"          Price,",
+				"          SaleDate,",
+				"          TotalAmount = {TotalAmount }",
+				"     )) ~> SinkSilver"
+			]
+		}
+	}
+}

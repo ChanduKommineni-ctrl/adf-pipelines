@@ -1,0 +1,16 @@
+{
+	"name": "chandu-data-factory-learning",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "eastus",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "4c2a685f-2167-44dd-8e9a-7b6920f5fd28",
+		"tenantId": "6ff60d36-925f-4785-a854-510f909ee561"
+	}
+}

@@ -1,0 +1,127 @@
+{
+	"name": "DF_Calculate_Aduti_Rows",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "DS_Bronze_CSV",
+						"type": "DatasetReference"
+					},
+					"name": "SourceBronze"
+				},
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Rejected",
+						"type": "DatasetReference"
+					},
+					"name": "SourceRejected"
+				},
+				{
+					"dataset": {
+						"referenceName": "DS_Silver_Valid",
+						"type": "DatasetReference"
+					},
+					"name": "SourceValid"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "DS_Audit_Temp",
+						"type": "DatasetReference"
+					},
+					"name": "SinkAuditSummary"
+				}
+			],
+			"transformations": [
+				{
+					"name": "aggregate1"
+				},
+				{
+					"name": "aggregate2"
+				},
+				{
+					"name": "aggregate3"
+				},
+				{
+					"name": "derivedColumn1"
+				},
+				{
+					"name": "derivedColumn2"
+				},
+				{
+					"name": "derivedColumn3"
+				},
+				{
+					"name": "join1"
+				},
+				{
+					"name": "join2"
+				},
+				{
+					"name": "select1"
+				},
+				{
+					"name": "derivedColumn4"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          SaleID as string,",
+				"          Product as string,",
+				"          Category as string,",
+				"          Quantity as string,",
+				"          UnitPrice as string,",
+				"          SaleDate as string,",
+				"          CustomerID as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false) ~> SourceBronze",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> SourceRejected",
+				"source(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> SourceValid",
+				"SourceBronze aggregate(CountInput = count()) ~> aggregate1",
+				"SourceRejected aggregate(Count_Rejected = count()) ~> aggregate2",
+				"SourceValid aggregate(ValidCount = count()) ~> aggregate3",
+				"aggregate1 derive(JoinKey = 1) ~> derivedColumn1",
+				"aggregate2 derive(JoinKey = 1) ~> derivedColumn2",
+				"aggregate3 derive(JoinKey = 1) ~> derivedColumn3",
+				"derivedColumn1, derivedColumn2 join(derivedColumn1@JoinKey == derivedColumn2@JoinKey,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join1",
+				"join1, derivedColumn3 join(derivedColumn2@JoinKey == derivedColumn3@JoinKey,",
+				"     joinType:'inner',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join2",
+				"join2 select(mapColumn(",
+				"          CountInput,",
+				"          Count_Rejected,",
+				"          ValidCount",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"select1 derive(ReconcialltionPassed = CountInput==ValidCount+Count_Rejected) ~> derivedColumn4",
+				"derivedColumn4 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     partitionFileNames:['record.csv'],",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     partitionBy('hash', 1)) ~> SinkAuditSummary"
+			]
+		}
+	}
+}

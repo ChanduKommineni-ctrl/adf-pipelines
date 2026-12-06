@@ -1,0 +1,16 @@
+{
+	"name": "DSAzureSqlSalesScehma",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "LSAzureSqlDatabase",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "practice_datasets"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": []
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}
